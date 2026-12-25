@@ -4,29 +4,27 @@ Reuses baka_cli.providers and baka_cli.meta directly.
 """
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from pathlib import Path
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-import os
-BAKA_CLI_PATH = os.environ.get("BAKA_CLI_PATH", "/home/bighy/baka-cli")
-if str(BAKA_CLI_PATH) not in sys.path:
-    sys.path.insert(0, str(BAKA_CLI_PATH))
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-from baka_cli.providers import PROVIDERS, DEFAULT
+from baka_cli.providers import PROVIDERS
 from baka_cli import meta
 from baka_cli.cli import ep_num as _ep_num
 
 router = APIRouter(tags=["anime"])
 
 # Simple in-memory cache for AniList lookups (title -> info).
-# Prevents repeated slow GraphQL calls for the same anime.
 _ANILIST_CACHE: dict[str, Optional[dict]] = {}
 _CACHE_TTL: dict[str, float] = {}
-CACHE_TTL_SECONDS = 300  # 5 minutes
+CACHE_TTL_SECONDS = 300
 
 
 def _fetch_meta_cached(title: str) -> Optional[dict]:
@@ -87,9 +85,9 @@ async def search_anime(
     q: str = Query(..., min_length=1),
     provider: Optional[str] = Query(None),
     all_providers: bool = Query(False, alias="all"),
-    enrich: bool = Query(True, description="Fetch AniList covers/scores (slower)"),
     limit: int = Query(20, description="Max results to return"),
 ):
+    """Search anime. Returns provider results immediately without AniList enrichment for speed."""
     results = []
     errors = []
 
@@ -97,92 +95,67 @@ async def search_anime(
         try:
             found = PROVIDERS[name]().search(q)
             return name, found, None
-        except (Exception, SystemExit) as e:  # providers call sys.exit on hard failure
+        except (Exception, SystemExit) as e:
             return name, [], str(e)
 
     if all_providers:
         names = [n for n, c in PROVIDERS.items() if getattr(c, "in_all", False)]
-        with ThreadPoolExecutor(max_workers=len(names) or 1) as pool:
-            outcomes = list(pool.map(_search, names))
     else:
-        names = [provider or DEFAULT] + [n for n in PROVIDERS if n != (provider or DEFAULT)]
-        outcomes = [_search(n) for n in names]
+        default = provider or "hianime"
+        names = [default] + [n for n in PROVIDERS if n != default]
 
-    # Build a list of (provider, clean_title, aid, year, eps) to enrich.
-    enrich_items = []
-    for name, found, err in outcomes:
-        if err:
-            errors.append((name, err))
-            continue
-        if not found:
-            errors.append((name, "no results"))
-            continue
-        for title, aid in found:
-            year = None
-            eps = None
-            clean_title = title
-            if "(" in title and ")" in title:
-                try:
-                    inner = title[title.index("(") + 1 : title.index(")")]
-                    parts = [p.strip() for p in inner.split(",")]
-                    if parts and parts[0].isdigit():
-                        year = int(parts[0])
-                    for p in parts:
-                        if "eps" in p:
-                            eps = p.replace("eps", "").strip()
-                    clean_title = title[: title.index("(")].strip()
-                except Exception:
-                    pass
-            enrich_items.append((name, clean_title or title, aid, year, eps))
-        if not all_providers:
-            break
+    with ThreadPoolExecutor(max_workers=len(names) or 1) as pool:
+        futures = {pool.submit(_search, n): n for n in names}
+        for future in futures:
+            try:
+                name, found, err = future.result(timeout=10)
+            except FutureTimeoutError:
+                name = futures[future]
+                found, err = [], "timeout"
+            except Exception as e:
+                name = futures[future]
+                found, err = [], str(e)
 
-    if not enrich_items:
+            if err:
+                errors.append((name, err))
+                continue
+            if not found:
+                errors.append((name, "no results"))
+                continue
+            for title, aid in found:
+                year = None
+                eps = None
+                clean_title = title
+                if "(" in title and ")" in title:
+                    try:
+                        inner = title[title.index("(") + 1 : title.index(")")]
+                        parts = [p.strip() for p in inner.split(",")]
+                        if parts and parts[0].isdigit():
+                            year = int(parts[0])
+                        for p in parts:
+                            if "eps" in p:
+                                eps = p.replace("eps", "").strip()
+                        clean_title = title[: title.index("(")].strip()
+                    except Exception:
+                        pass
+                results.append(
+                    SearchResult(
+                        provider=name,
+                        title=clean_title or title,
+                        aid=aid,
+                        year=str(year) if year else None,
+                        episodes=eps,
+                        cover=None,
+                        score=None,
+                    )
+                )
+            if not all_providers:
+                break
+
+    if not results:
         raise HTTPException(status_code=404, detail="No results found")
 
-    # Limit results
-    enrich_items = enrich_items[:limit]
-
-    if not enrich:
-        # Return immediately without AniList enrichment - fast!
-        for name, clean_title, aid, year, eps in enrich_items:
-            results.append(
-                SearchResult(
-                    provider=name,
-                    title=clean_title,
-                    aid=aid,
-                    year=str(year) if year else None,
-                    episodes=eps,
-                    cover=None,
-                    score=None,
-                )
-            )
-        return results
-
-    # Enrich with AniList metadata concurrently (covers, scores).
-    # Short timeout per request to avoid hanging.
-    def _enrich(item):
-        name, clean_title, aid, year, eps = item
-        info = _fetch_meta_cached(clean_title)
-        return SearchResult(
-            provider=name,
-            title=clean_title,
-            aid=aid,
-            year=str(year) if year else None,
-            episodes=eps,
-            cover=(info or {}).get("cover") if info else None,
-            score=(info or {}).get("score") if info else None,
-        )
-
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        futures = [pool.submit(_enrich, item) for item in enrich_items]
-        for future in as_completed(futures, timeout=15):
-            try:
-                results.append(future.result())
-            except Exception:
-                pass
-
-    return results
+    return results[:limit]
 
 
 @router.get("/anime/{provider}/{aid:path}", response_model=AnimeDetail)
