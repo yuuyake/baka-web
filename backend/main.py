@@ -7,10 +7,12 @@ import os
 import sys
 from pathlib import Path
 
-# Make the baka_cli package importable from the web/backend directory.
-REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+# Make the baka_cli package importable.
+# baka-cli is expected at ../baka-cli relative to this repo, or installed as a package.
+import os
+BAKA_CLI_PATH = os.environ.get("BAKA_CLI_PATH", "/home/bighy/baka-cli")
+if str(BAKA_CLI_PATH) not in sys.path:
+    sys.path.insert(0, str(BAKA_CLI_PATH))
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware

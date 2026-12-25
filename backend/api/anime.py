@@ -11,9 +11,10 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+import os
+BAKA_CLI_PATH = os.environ.get("BAKA_CLI_PATH", "/home/bighy/baka-cli")
+if str(BAKA_CLI_PATH) not in sys.path:
+    sys.path.insert(0, str(BAKA_CLI_PATH))
 
 from baka_cli.providers import PROVIDERS, DEFAULT
 from baka_cli import meta
