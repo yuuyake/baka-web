@@ -4,7 +4,7 @@ Reuses baka_cli.providers and baka_cli.meta directly.
 """
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import List, Optional
 
@@ -86,6 +86,8 @@ async def search_anime(
     q: str = Query(..., min_length=1),
     provider: Optional[str] = Query(None),
     all_providers: bool = Query(False, alias="all"),
+    enrich: bool = Query(True, description="Fetch AniList covers/scores (slower)"),
+    limit: int = Query(20, description="Max results to return"),
 ):
     results = []
     errors = []
@@ -137,7 +139,27 @@ async def search_anime(
     if not enrich_items:
         raise HTTPException(status_code=404, detail="No results found")
 
+    # Limit results
+    enrich_items = enrich_items[:limit]
+
+    if not enrich:
+        # Return immediately without AniList enrichment - fast!
+        for name, clean_title, aid, year, eps in enrich_items:
+            results.append(
+                SearchResult(
+                    provider=name,
+                    title=clean_title,
+                    aid=aid,
+                    year=str(year) if year else None,
+                    episodes=eps,
+                    cover=None,
+                    score=None,
+                )
+            )
+        return results
+
     # Enrich with AniList metadata concurrently (covers, scores).
+    # Short timeout per request to avoid hanging.
     def _enrich(item):
         name, clean_title, aid, year, eps = item
         info = _fetch_meta_cached(clean_title)
@@ -151,8 +173,13 @@ async def search_anime(
             score=(info or {}).get("score") if info else None,
         )
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(_enrich, enrich_items))
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futures = [pool.submit(_enrich, item) for item in enrich_items]
+        for future in as_completed(futures, timeout=15):
+            try:
+                results.append(future.result())
+            except Exception:
+                pass
 
     return results
 

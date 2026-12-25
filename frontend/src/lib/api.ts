@@ -28,8 +28,8 @@ async function request<T>(path: string, opts?: RequestInit): Promise<T> {
 
 export const api = {
   // Anime
-  search: (q: string, provider?: string, all = false) =>
-    request<SearchResult[]>(`/search?q=${encodeURIComponent(q)}&provider=${provider || ""}&all=${all}`),
+  search: (q: string, provider?: string, all = false, enrich = true, limit = 20) =>
+    request<SearchResult[]>(`/search?q=${encodeURIComponent(q)}&provider=${provider || ""}&all=${all}&enrich=${enrich}&limit=${limit}`),
   providers: () => request<string[]>(`/providers`),
   detail: (provider: string, aid: string, title?: string) =>
     request<AnimeDetail>(`/anime/${encodeURIComponent(provider)}/${encodeURIComponent(aid)}?title=${encodeURIComponent(title || "")}`),

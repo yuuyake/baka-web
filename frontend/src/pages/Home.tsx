@@ -45,7 +45,7 @@ export default function Home() {
     (async () => {
       try {
         setLoading(true);
-        const results = await api.search("naruto", undefined, false);
+        const results = await api.search("naruto", undefined, false, false, 20);
         if (!cancelled) {
           setFeatured(results[0] || null);
           setTrending(results.slice(0, 6));
