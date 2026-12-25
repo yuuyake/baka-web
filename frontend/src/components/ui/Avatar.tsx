@@ -1,8 +1,6 @@
-import * as React from "react";
 import { cn } from "@/lib/utils";
-import { AvatarProps } from "@/types";
 
-export function Avatar({ src, className, ...props }: AvatarProps) {
+export function Avatar({ src, className, ...props }: { src?: string; className?: string; [key: string]: any }) {
   return (
     <div
       className={cn(

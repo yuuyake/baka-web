@@ -5,7 +5,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Search, X, ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
 import { AnimeCard } from "@/components/AnimeCard";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/use-toast";
 import { SearchResult } from "@/types";
 

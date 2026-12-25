@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { X, Play } from "lucide-react";
-import { api } from "@/lib/api";
+import { X } from "lucide-react";
 import { AnimeCard } from "@/components/AnimeCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/use-toast";
