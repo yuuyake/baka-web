@@ -1,6 +1,6 @@
 import type { SearchResult, AnimeDetail, Episode, StreamResponse, SettingInfo, TrackerStatus, ProgressEntry, SystemInfo, WatchEntry } from "@/types";
 
-const API_BASE = (import.meta as any).env?.VITE_API_BASE || "https://affiliate-road-sunshine-physical.trycloudflare.com/api";
+const API_BASE = (import.meta as any).env?.VITE_API_BASE || "https://id1213.onrender.com/api";
 
 class ApiError extends Error {
   constructor(public status: number, message: string) {
