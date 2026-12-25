@@ -117,7 +117,7 @@ export default function HistoryPage() {
                 </div>
                 <button
                   onClick={() =>
-                    navigate(`/player/${item.provider}/${item.aid}?title=${encodeURIComponent(item.title)}&label=${encodeURIComponent(item.episode_label)}`)
+                    navigate('/player/' + item.provider + '/' + item.aid + '?title=' + encodeURIComponent(item.title) + '&label=' + encodeURIComponent(item.episode_label))
                   }
                   className="p-2 text-accent hover:text-accent-hover"
                 >

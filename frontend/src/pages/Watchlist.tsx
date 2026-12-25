@@ -92,7 +92,7 @@ export default function WatchlistPage() {
                 <AnimeCard
                   anime={anime}
                   onClick={() =>
-                    navigate(`/anime/${anime.provider}/${anime.aid}?title=${encodeURIComponent(anime.title)}`)
+                    navigate('/anime/' + anime.provider + '/' + anime.aid + '?title=' + encodeURIComponent(anime.title))
                   }
                 />
                 <button

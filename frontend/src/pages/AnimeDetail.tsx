@@ -106,7 +106,7 @@ export default function AnimeDetailPage() {
             </div>
             <button
               onClick={() =>
-                navigate(`/player/${provider}/${aid}/${episodes[0]?.ep_id || ""}?title=${encodeURIComponent(anime.title)}&label=Episode 1`)
+                navigate('/player/' + provider + '/' + aid + '/' + (episodes[0]?.ep_id || "") + '?title=' + encodeURIComponent(anime.title) + '&label=Episode 1')
               }
               className="w-full flex items-center justify-center gap-2 bg-accent text-white px-6 py-4 rounded-xl font-semibold text-lg hover:bg-accent-hover transition-colors"
             >

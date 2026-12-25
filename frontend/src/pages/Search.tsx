@@ -125,7 +125,7 @@ export default function SearchPage() {
                 anime={anime}
                 cover={anime.cover || undefined}
                 onClick={() =>
-                  navigate(`/anime/${anime.provider}/${anime.aid}?title=${encodeURIComponent(anime.title)}`)
+                  navigate('/anime/' + anime.provider + '/' + anime.aid + '?title=' + encodeURIComponent(anime.title))
                 }
               />
             ))}

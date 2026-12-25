@@ -148,18 +148,18 @@ export default function PlayerPage() {
   }, []);
 
   const goBack = () => {
-    navigate(`/anime/${provider}/${aid}?title=${encodeURIComponent(title)}`);
+    navigate('/anime/' + provider + '/' + aid + '?title=' + encodeURIComponent(title));
   };
 
   const prevEpisode = () => {
     const n = parseInt(epNum) - 1;
     if (n < 1) return;
-    navigate(`/player/${provider}/${aid}/${epId}?title=${encodeURIComponent(title)}&label=Episode ${n}`);
+    navigate('/player/' + provider + '/' + aid + '/' + epId + '?title=' + encodeURIComponent(title) + '&label=Episode ' + n);
   };
 
   const nextEpisode = () => {
     const n = parseInt(epNum) + 1;
-    navigate(`/player/${provider}/${aid}/${epId}?title=${encodeURIComponent(title)}&label=Episode ${n}`);
+    navigate('/player/' + provider + '/' + aid + '/' + epId + '?title=' + encodeURIComponent(title) + '&label=Episode ' + n);
   };
 
   if (loading) {
