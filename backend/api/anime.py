@@ -4,6 +4,7 @@ Reuses baka_cli.providers and baka_cli.meta directly.
 """
 import sys
 import time
+import requests
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from pathlib import Path
 from typing import List, Optional
@@ -26,6 +27,24 @@ _ANILIST_CACHE: dict[str, Optional[dict]] = {}
 _CACHE_TTL: dict[str, float] = {}
 CACHE_TTL_SECONDS = 300
 
+ANILIST_API = "https://graphql.anilist.co"
+
+ANILIST_POPULAR_QUERY = """
+query ($perPage: Int) {
+  Page(perPage: $perPage, sort: POPULARITY_DESC) {
+    media(type: ANIME) {
+      id
+      title { romaji english }
+      coverImage { large }
+      averageScore
+      genres
+      episodes
+      status
+    }
+  }
+}
+"""
+
 
 def _fetch_meta_cached(title: str) -> Optional[dict]:
     """Fetch AniList metadata with a short in-memory cache."""
@@ -41,6 +60,21 @@ def _fetch_meta_cached(title: str) -> Optional[dict]:
     return info
 
 
+def _fetch_anilist_popular(limit: int = 12) -> list[dict]:
+    """Fetch popular anime directly from AniList GraphQL (fast, no provider scraping)."""
+    try:
+        r = requests.post(
+            ANILIST_API,
+            json={"query": ANILIST_POPULAR_QUERY, "variables": {"perPage": limit}},
+            timeout=10,
+        )
+        r.raise_for_status()
+        data = r.json()
+        return data["data"]["Page"]["media"] or []
+    except Exception:
+        return []
+
+
 class SearchResult(BaseModel):
     provider: str
     title: str
@@ -49,6 +83,7 @@ class SearchResult(BaseModel):
     episodes: Optional[str] = None
     cover: Optional[str] = None
     score: Optional[float] = None
+    anilist_id: Optional[int] = None
 
 
 class AnimeDetail(BaseModel):
@@ -155,6 +190,56 @@ async def search_anime(
     if not results:
         raise HTTPException(status_code=404, detail="No results found")
 
+    return results[:limit]
+
+
+@router.get("/home", response_model=List[SearchResult])
+async def home_anime(limit: int = Query(12, ge=1, le=50)):
+    """Home page: popular anime from AniList with provider IDs resolved."""
+    anilist_media = _fetch_anilist_popular(limit)
+    if not anilist_media:
+        raise HTTPException(status_code=404, detail="No home data")
+
+    results = []
+
+    def _enrich(item):
+        aid_anilist = item.get("id")
+        title_obj = item.get("title") or {}
+        title = title_obj.get("english") or title_obj.get("romaji") or str(aid_anilist)
+        cover = (item.get("coverImage") or {}).get("large")
+        score = item.get("averageScore")
+        if score is not None:
+            score = score / 10  # AniList is 0-100, convert to 0-10
+
+        # Try to find a provider ID for this title so the detail page works directly
+        provider = "hianime"
+        prov_aid = None
+        try:
+            prov = PROVIDERS[provider]()
+            found = prov.search(title)
+            if found:
+                prov_aid = found[0][1]
+        except Exception:
+            pass
+
+        if not prov_aid:
+            return None  # skip if we can't resolve a playable ID
+
+        return SearchResult(
+            provider=provider,
+            title=title,
+            aid=prov_aid,
+            year=None,
+            episodes=item.get("episodes"),
+            cover=cover,
+            score=score,
+            anilist_id=aid_anilist,
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        outcomes = list(pool.map(_enrich, anilist_media))
+
+    results = [r for r in outcomes if r is not None]
     return results[:limit]
 
 

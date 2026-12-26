@@ -40,6 +40,9 @@ export const api = {
       `/stream/${encodeURIComponent(provider)}/${encodeURIComponent(aid)}?ep_id=${encodeURIComponent(epId)}&quality=${quality}&dub=${dub}`,
     ),
 
+  // Home
+  home: (limit = 12) => request<SearchResult[]>(`/home?limit=${limit}`),
+
   // Settings
   settings: () => request<SettingInfo[]>(`/settings`),
   setting: (key: string) => request<SettingInfo>(`/settings/${encodeURIComponent(key)}`),

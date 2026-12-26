@@ -44,7 +44,7 @@ export default function Home() {
       try {
         setLoading(true);
         setError(null);
-        const data = await api.search("naruto", undefined, false, false, 12);
+        const data = await api.home(12);
         if (!cancelled) {
           setResults(data);
         }
