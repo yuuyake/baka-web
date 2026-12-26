@@ -31,7 +31,7 @@ ANILIST_API = "https://graphql.anilist.co"
 
 ANILIST_POPULAR_QUERY = """
 query ($perPage: Int) {
-  Page(perPage: $perPage, sort: POPULARITY_DESC) {
+  Page(perPage: $perPage) {
     media(type: ANIME) {
       id
       title { romaji english }
